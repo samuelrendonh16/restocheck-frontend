@@ -130,15 +130,13 @@ export class TareasComponent implements OnInit {
         this.plantillas = [];
         this.ejecucionActiva = null;
 
-        // Cargar categorías
+        // Categorías y su estado se piden en paralelo (no en cascada): ahorra un viaje de red
+        this.cargarEstadoCategorias();
+
         this.http.get<any>(`${this.apiUrl}/tareas/categorias/${this.tipoActivo}`).subscribe({
             next: (response) => {
                 this.categorias = response.data || [];
                 this.loadingCategorias = false;
-                
-                // Cargar estado de las categorías
-                this.cargarEstadoCategorias();
-                
                 this.cdr.detectChanges();
             },
             error: (err) => {
@@ -199,14 +197,13 @@ export class TareasComponent implements OnInit {
         this.plantillas = [];
         this.estadoPlantillas = [];
 
+        // Plantillas y su estado se piden en paralelo (no en cascada)
+        this.cargarEstadoPlantillas(categoriaId);
+
         this.http.get<any>(`${this.apiUrl}/tareas/plantillas/${categoriaId}`).subscribe({
             next: (response) => {
                 this.plantillas = response.data || [];
                 this.loadingPlantillas = false;
-
-                // Cargar estado de las plantillas
-                this.cargarEstadoPlantillas(categoriaId);
-
                 this.cdr.detectChanges();
             },
             error: (err) => {
