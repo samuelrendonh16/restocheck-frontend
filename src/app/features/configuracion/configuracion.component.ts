@@ -130,6 +130,19 @@ export class ConfiguracionComponent implements OnInit {
         password: ''
     };
 
+    // Edición de usuario (modal). null = modal cerrado
+    usuarioEditando: Usuario | null = null;
+    edicion = {
+        nombreCompleto: '',
+        nombreUsuario: '',
+        email: '',
+        rolId: null as number | null,
+        sedeId: null as number | null,
+        password: ''
+    };
+    guardandoEdicion: boolean = false;
+    errorEdicion: string = '';
+
     // Plantillas
     plantillas: PlantillaConfig[] = [];
     categoriasDisponibles: CategoriaConfig[] = [];
@@ -171,6 +184,7 @@ export class ConfiguracionComponent implements OnInit {
 
     // Sesión
     empresaId: number = 1;
+    usuarioActualId: number | null = null;
 
     private apiUrl = environment.apiUrl;
 
@@ -184,6 +198,7 @@ export class ConfiguracionComponent implements OnInit {
         if (sessionStr) {
             const session = JSON.parse(sessionStr);
             this.empresaId = session.usuario?.empresaId || 1;
+            this.usuarioActualId = session.usuario?.id ?? null;
         }
 
         this.cargarSedes();
@@ -383,6 +398,93 @@ export class ConfiguracionComponent implements OnInit {
             error: (err) => {
                 const mensaje = err.error?.error?.message || 'Error al crear el usuario';
                 alert(mensaje);
+                this.cdr.detectChanges();
+            }
+        });
+    }
+
+    /**
+     * Abrir el modal de edición con los datos actuales del usuario
+     */
+    abrirEdicion(usuario: Usuario): void {
+        this.usuarioEditando = usuario;
+        this.edicion = {
+            nombreCompleto: usuario.nombreCompleto,
+            nombreUsuario: usuario.nombreUsuario,
+            email: usuario.email || '',
+            rolId: usuario.rolId,
+            sedeId: usuario.sedeId,
+            password: ''
+        };
+        this.errorEdicion = '';
+    }
+
+    cerrarEdicion(): void {
+        if (this.guardandoEdicion) return;
+        this.usuarioEditando = null;
+    }
+
+    /** ¿El usuario que se edita es el que tiene la sesión abierta? */
+    get editandoUnoMismo(): boolean {
+        return !!this.usuarioEditando && this.usuarioEditando.id === this.usuarioActualId;
+    }
+
+    /** ¿El rol elegido en el modal requiere sede? */
+    get rolEdicionRequiereSede(): boolean {
+        const rol = this.roles.find(r => r.id === this.edicion.rolId);
+        return rol ? rol.requiereSede : false;
+    }
+
+    /**
+     * Guardar la edición: solo se envían los campos que cambiaron
+     * (la contraseña solo si se escribió una nueva)
+     */
+    guardarEdicion(): void {
+        const original = this.usuarioEditando;
+        if (!original) return;
+
+        const e = this.edicion;
+        if (!e.nombreCompleto.trim()) { this.errorEdicion = 'El nombre completo es obligatorio'; return; }
+        if (!e.nombreUsuario.trim()) { this.errorEdicion = 'El usuario es obligatorio'; return; }
+        if (this.rolEdicionRequiereSede && !e.sedeId) { this.errorEdicion = 'Este rol requiere una sede'; return; }
+        if (e.password && e.password.length < 6) { this.errorEdicion = 'La contraseña debe tener al menos 6 caracteres'; return; }
+
+        const body: any = {};
+        if (e.nombreCompleto.trim() !== original.nombreCompleto) body.nombreCompleto = e.nombreCompleto.trim();
+        if (e.nombreUsuario.trim().toLowerCase() !== original.nombreUsuario) body.nombreUsuario = e.nombreUsuario.trim().toLowerCase();
+        if (e.email.trim() !== (original.email || '')) body.email = e.email.trim();
+        if (e.rolId !== original.rolId) body.rolId = e.rolId;
+        const sedeFinal = this.rolEdicionRequiereSede ? e.sedeId : null;
+        if (sedeFinal !== original.sedeId) body.sedeId = sedeFinal;
+        if (e.password) body.password = e.password;
+
+        // Nada cambió: se cierra sin llamar al backend
+        if (Object.keys(body).length === 0) {
+            this.usuarioEditando = null;
+            return;
+        }
+
+        this.guardandoEdicion = true;
+        this.errorEdicion = '';
+
+        this.http.put<any>(`${this.apiUrl}/usuarios/${original.id}`, body).subscribe({
+            next: (response) => {
+                this.guardandoEdicion = false;
+                this.usuarioEditando = null;
+                if (body.password || body.nombreUsuario) {
+                    alert(
+                        `✅ Usuario actualizado\n\n` +
+                        (body.nombreUsuario ? `Nuevo usuario: ${response.data.nombreUsuario}\n` : '') +
+                        (body.password ? `La contraseña fue cambiada.\n` : '') +
+                        `\nComunícale los nuevos datos de acceso.`
+                    );
+                }
+                this.cargarUsuarios();
+                this.cdr.detectChanges();
+            },
+            error: (err) => {
+                this.guardandoEdicion = false;
+                this.errorEdicion = err.error?.error?.message || 'Error al actualizar el usuario';
                 this.cdr.detectChanges();
             }
         });

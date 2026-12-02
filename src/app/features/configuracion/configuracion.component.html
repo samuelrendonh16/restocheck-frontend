@@ -248,6 +248,7 @@
                         <div class="usuario-avatar">👤</div>
                         <div class="usuario-info">
                             <div class="usuario-nombre">{{ usuario.nombreCompleto }}</div>
+                            <div class="usuario-login">&#64;{{ usuario.nombreUsuario }}</div>
                             <div class="usuario-meta">
                                 <span class="badge-rol">{{ usuario.rolNombre }}</span>
                                 <span class="badge-sede" *ngIf="usuario.sedeNombre">
@@ -255,13 +256,67 @@
                                 </span>
                             </div>
                         </div>
-                        <button class="btn-eliminar" (click)="eliminarUsuario(usuario)">
+                        <button class="btn-eliminar" title="Editar usuario" (click)="abrirEdicion(usuario)">
+                            ✏️
+                        </button>
+                        <button class="btn-eliminar" title="Eliminar usuario" (click)="eliminarUsuario(usuario)">
                             🗑
                         </button>
                     </div>
                 </div>
             </div>
 
+        </div>
+
+        <!-- Modal: editar usuario -->
+        <div class="modal-overlay" *ngIf="usuarioEditando" (click)="cerrarEdicion()">
+            <div class="modal-card form-card" (click)="$event.stopPropagation()">
+                <h2>EDITAR USUARIO</h2>
+
+                <label class="form-label">NOMBRE COMPLETO</label>
+                <input type="text" [(ngModel)]="edicion.nombreCompleto" class="form-input" />
+
+                <label class="form-label">USUARIO (PARA INICIAR SESIÓN)</label>
+                <input type="text" [(ngModel)]="edicion.nombreUsuario" class="form-input"
+                       autocomplete="off" autocapitalize="off" spellcheck="false" />
+
+                <label class="form-label">EMAIL (OPCIONAL)</label>
+                <input type="email" [(ngModel)]="edicion.email" class="form-input" placeholder="correo@ejemplo.com" />
+
+                <label class="form-label">NUEVA CONTRASEÑA</label>
+                <input type="password" [(ngModel)]="edicion.password" class="form-input"
+                       placeholder="Déjala vacía para no cambiarla" autocomplete="new-password" />
+
+                <label class="form-label">ROL ASIGNADO</label>
+                <select [(ngModel)]="edicion.rolId" class="form-input" [disabled]="editandoUnoMismo">
+                    <option *ngFor="let rol of roles" [ngValue]="rol.id">{{ rol.nombre }}</option>
+                </select>
+                <div class="modal-nota" *ngIf="editandoUnoMismo">
+                    No puedes cambiar tu propio rol.
+                </div>
+
+                <div *ngIf="rolEdicionRequiereSede">
+                    <label class="form-label">SEDE</label>
+                    <select [(ngModel)]="edicion.sedeId" class="form-input">
+                        <option [ngValue]="null" disabled>Selecciona una sede</option>
+                        <option *ngFor="let sede of sedes" [ngValue]="sede.id">{{ sede.nombre }}</option>
+                    </select>
+                </div>
+                <div *ngIf="edicion.rolId && !rolEdicionRequiereSede" class="acceso-global-info">
+                    Acceso Global / Sí
+                </div>
+
+                <div class="modal-error" *ngIf="errorEdicion">{{ errorEdicion }}</div>
+
+                <div class="modal-acciones">
+                    <button class="btn-cancelar" (click)="cerrarEdicion()" [disabled]="guardandoEdicion">
+                        CANCELAR
+                    </button>
+                    <button class="btn-registrar" (click)="guardarEdicion()" [disabled]="guardandoEdicion">
+                        {{ guardandoEdicion ? 'GUARDANDO...' : 'GUARDAR CAMBIOS' }}
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
 
