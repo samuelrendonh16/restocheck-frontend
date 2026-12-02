@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
+import { hoyColombia } from '../../shared/utils/fecha';
 import { AuthService } from '../../core/services/auth.service';
 
 interface CategoriaPanel {
@@ -37,7 +38,7 @@ export class PanelComponent implements OnInit {
     nombreSede: string = '';
     sedeId: number = 1;
 
-    fechaConsulta: string = new Date().toISOString().split('T')[0];
+    fechaConsulta: string = hoyColombia();
 
     private apiUrl = environment.apiUrl;
 

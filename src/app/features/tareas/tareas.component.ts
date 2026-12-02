@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
+import { hoyColombia } from '../../shared/utils/fecha';
 import { AuthService } from '../../core/services/auth.service';
 
 interface Categoria {
@@ -86,7 +87,7 @@ export class TareasComponent implements OnInit {
     sedeId: number = 1;
     usuarioId: number = 1;
     rolId: number | null = null;
-    fechaConsulta: string = new Date().toISOString().split('T')[0];
+    fechaConsulta: string = hoyColombia();
 
     private apiUrl = environment.apiUrl;
 
@@ -151,8 +152,7 @@ export class TareasComponent implements OnInit {
      * Verificar si la fecha consultada es hoy
      */
     esHoy(): boolean {
-        const hoy = new Date().toISOString().split('T')[0];
-        return this.fechaConsulta === hoy;
+        return this.fechaConsulta === hoyColombia();
     }
 
     /**
@@ -250,6 +250,8 @@ export class TareasComponent implements OnInit {
      * Seleccionar plantilla - verificar si ya existe ejecución
      */
     seleccionarPlantilla(plantilla: Plantilla): void {
+        // Ignorar el doble toque mientras se abre (creaba ejecuciones duplicadas)
+        if (this.loadingEjecucion) return;
         this.loadingEjecucion = true;
 
         const url = `${this.apiUrl}/tareas/ejecucion/buscar/${plantilla.id}/${this.sedeId}?fecha=${this.fechaConsulta}`;
@@ -340,15 +342,21 @@ export class TareasComponent implements OnInit {
 marcarItem(item: ItemEjecucion, completado: boolean): void {
     if (!this.ejecucionActiva) return;
 
+    const anterior = item.completado;
     item.completado = completado;
 
-    this.guardarItem(item);
+    this.guardarItem(item, anterior);
 }
 
 /**
  * Guardar item (completado + observación)
  */
-guardarItem(item: ItemEjecucion): void {
+/**
+ * Guardar la respuesta de un item.
+ * Si falla, se avisa y el item vuelve a como estaba: antes el error se
+ * ignoraba y el item se veía marcado aunque no quedara guardado.
+ */
+guardarItem(item: ItemEjecucion, anterior?: boolean | null): void {
     if (!this.ejecucionActiva) return;
 
     this.http.put<any>(
@@ -363,7 +371,14 @@ guardarItem(item: ItemEjecucion): void {
             this.cdr.detectChanges();
         },
         error: (err) => {
-            console.error('Error:', err);
+            console.error('Error guardando item:', err);
+            if (anterior !== undefined) {
+                item.completado = anterior;
+            }
+            alert(
+                '⚠️ No se pudo guardar "' + (item.titulo || 'el item') + '".\n\n' +
+                'Revisa tu conexión e inténtalo de nuevo.'
+            );
             this.cdr.detectChanges();
         }
     });

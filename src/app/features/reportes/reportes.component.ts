@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
+import { hoyColombia, haceUnMesColombia } from '../../shared/utils/fecha';
 
 interface SedeCompliance {
     sedeId: number;
@@ -73,12 +74,8 @@ export class ReportesComponent implements OnInit {
         }
 
         // Inicializar rango: último mes hasta hoy
-        const hoy = new Date();
-        const haceUnMes = new Date(hoy);
-        haceUnMes.setMonth(hoy.getMonth() - 1);
-
-        this.fechaFin = hoy.toISOString().split('T')[0];
-        this.fechaInicio = haceUnMes.toISOString().split('T')[0];
+        this.fechaFin = hoyColombia();
+        this.fechaInicio = haceUnMesColombia();
 
         this.cargarCompliance();
     }
