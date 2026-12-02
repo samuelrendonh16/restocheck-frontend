@@ -69,12 +69,14 @@ export interface SedeActiva {
 
 /**
  * Respuesta completa del login
- * Estructura que retorna el backend en POST /api/auth/login
+ * Estructura que retorna el backend en POST /api/auth/login-real
  */
 export interface LoginResponse {
     success: boolean;
     message: string;
     data: {
+        token: string;       // JWT firmado por el backend
+        expiraEn: string;    // Duración informativa (ej: '8h'); la fuente real es exp del token
         usuario: User;
         empresa: Empresa;
         rol: Rol;
@@ -88,6 +90,7 @@ export interface LoginResponse {
  * Sesión del usuario (lo que guardamos en el frontend)
  */
 export interface UserSession {
+    token: string;
     usuario: User;
     empresa: Empresa;
     rol: Rol;

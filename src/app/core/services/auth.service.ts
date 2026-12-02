@@ -72,6 +72,7 @@ export class AuthService {
                 if (response.success) {
                     // Crear objeto de sesión
                     const session: UserSession = {
+                        token: response.data.token,
                         usuario: response.data.usuario,
                         empresa: response.data.empresa,
                         rol: response.data.rol,
@@ -117,7 +118,37 @@ export class AuthService {
      * Verificar si hay usuario autenticado
      */
     isAuthenticated(): boolean {
-        return this.sessionSubject.getValue() !== null;
+        const session = this.sessionSubject.getValue();
+        if (!session?.token || this.tokenExpirado(session.token)) {
+            // Sesión vieja (sin token) o vencida: se descarta
+            if (session) {
+                localStorage.removeItem(this.STORAGE_KEY);
+                this.sessionSubject.next(null);
+            }
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Obtener el JWT de la sesión actual
+     */
+    getToken(): string | null {
+        return this.sessionSubject.getValue()?.token || null;
+    }
+
+    /**
+     * Revisa el campo exp del JWT (segundos Unix).
+     * Solo se lee el payload; la firma la valida el backend.
+     */
+    private tokenExpirado(token: string): boolean {
+        try {
+            const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+            const payload = JSON.parse(atob(base64));
+            return !payload.exp || payload.exp * 1000 <= Date.now();
+        } catch {
+            return true;
+        }
     }
 
     /**
