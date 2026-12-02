@@ -42,6 +42,12 @@ export const routes: Routes = [
                 loadComponent: () => import('./features/tareas/tareas.component')
                     .then(m => m.TareasComponent)
             },
+            // Control de tablets (se habilita por sede)
+            {
+                path: 'tablets',
+                loadComponent: () => import('./features/tablets/tablets.component')
+                    .then(m => m.TabletsComponent)
+            },
             // Reportes (placeholder por ahora)
             {
                 path: 'reportes',
