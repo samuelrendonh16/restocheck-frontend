@@ -1,0 +1,385 @@
+<div class="tablets-page">
+
+    <!-- Encabezado -->
+    <div class="page-head card">
+        <div class="ph-info">
+            <div class="ph-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M11 18h2"/></svg>
+            </div>
+            <div>
+                <h1>CONTROL DE TABLETS</h1>
+                <span class="sede-nombre">SEDE: {{ sedeNombre }}</span>
+            </div>
+        </div>
+        <div class="seg" role="group" aria-label="Vista" *ngIf="habilitado || puedeConfigurar">
+            <ng-container *ngIf="habilitado">
+                <button [attr.aria-pressed]="vista === 'tablets'" (click)="cambiarVista('tablets')">Tablets</button>
+                <button [attr.aria-pressed]="vista === 'bitacora'" (click)="cambiarVista('bitacora')">Bitácora</button>
+                <button [attr.aria-pressed]="vista === 'novedades'" (click)="cambiarVista('novedades')">Novedades</button>
+            </ng-container>
+            <button *ngIf="puedeConfigurar" [attr.aria-pressed]="vista === 'sedes'" (click)="cambiarVista('sedes')">Sedes</button>
+        </div>
+    </div>
+
+    <div class="mensaje card" *ngIf="habilitado === null">Cargando...</div>
+
+    <!-- Módulo apagado en esta sede -->
+    <div class="vacio card" *ngIf="habilitado === false && vista !== 'sedes'">
+        <h2>El control de tablets no está habilitado en {{ sedeNombre }}</h2>
+        <p>Pide a un administrador que lo encienda en la pestaña Sedes de este módulo.</p>
+    </div>
+
+    <!-- ============================ TABLETS ============================ -->
+    <div class="grid" *ngIf="habilitado && vista === 'tablets'">
+
+        <!-- Lista -->
+        <div class="lista card">
+            <div class="conteo" *ngIf="tablets.length">
+                <ng-container *ngFor="let e of ordenEstados">
+                    <span class="chip" [ngClass]="claseEstado(e)" *ngIf="conteo(e)">{{ conteo(e) }} {{ estadoTexto(e) | lowercase }}</span>
+                </ng-container>
+            </div>
+
+            <div class="mensaje" *ngIf="cargando && !tablets.length">Cargando...</div>
+            <div class="mensaje error" *ngIf="error">{{ error }}</div>
+            <div class="mensaje" *ngIf="!cargando && !tablets.length && !error">
+                Todavía no hay tablets registradas en esta sede. Agrega la primera.
+            </div>
+
+            <button *ngFor="let t of tablets" class="tab-row" [attr.aria-current]="sel?.id === t.id" (click)="seleccionar(t)">
+                <img *ngIf="fotosVisibles(t.ultimasFotos).length; else sinFoto" [src]="fotoUrl(fotosVisibles(t.ultimasFotos)[0].id)" alt="" loading="lazy">
+                <ng-template #sinFoto><span class="sin-foto" aria-hidden="true">▭</span></ng-template>
+                <span>
+                    <b>{{ t.codigo }} <span class="chip" [ngClass]="claseEstado(t.estado)">{{ estadoTexto(t.estado) }}</span></b>
+                    <small>{{ resumenTablet(t) }}</small>
+                </span>
+            </button>
+
+            <!-- Nueva tablet -->
+            <div class="nueva">
+                <button class="btn sec ancho" *ngIf="!formNueva.abierto" (click)="formNueva.abierto = true">+ Agregar tablet</button>
+                <form *ngIf="formNueva.abierto" (ngSubmit)="crearTablet()">
+                    <label class="lbl" for="nt-codigo">Código (el del sticker)</label>
+                    <input id="nt-codigo" name="codigo" [(ngModel)]="formNueva.codigo" placeholder="TAB-01" maxlength="20" required>
+                    <label class="lbl" for="nt-modelo">Modelo</label>
+                    <input id="nt-modelo" name="modelo" [(ngModel)]="formNueva.modelo" placeholder="Galaxy Tab A9" maxlength="80">
+                    <label class="lbl" for="nt-serial">Serial</label>
+                    <input id="nt-serial" name="serial" [(ngModel)]="formNueva.serial" placeholder="Opcional" maxlength="60">
+                    <div class="error-txt" *ngIf="formNueva.error">{{ formNueva.error }}</div>
+                    <div class="fila-btns">
+                        <button type="button" class="btn sec" (click)="formNueva.abierto = false">Cancelar</button>
+                        <button type="submit" class="btn pri" [disabled]="formNueva.guardando">{{ formNueva.guardando ? 'Guardando...' : 'Agregar' }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Ficha de la tablet -->
+        <div class="detalle card" *ngIf="sel">
+            <div class="det-top">
+                <div>
+                    <div class="fotos-par" *ngIf="fotosVisibles(sel.ultimasFotos).length; else sinFotos">
+                        <img *ngFor="let f of fotosVisibles(sel.ultimasFotos)" [src]="fotoUrl(f.id)" alt="Foto de la tablet" (click)="zoom(f.id)">
+                    </div>
+                    <ng-template #sinFotos><div class="fotos-vacias">Sin fotos todavía. Se toman en la primera entrega.</div></ng-template>
+                    <div class="fotos-cap" *ngIf="sel.ultimaFotoFecha">
+                        Última foto: {{ sel.ultimaFotoMovimiento === 'ENTREGA' ? 'al entregar' : 'al devolver' }}, {{ fechaCorta(sel.ultimaFotoFecha) }}
+                    </div>
+                </div>
+
+                <div class="det-info">
+                    <span class="chip" [ngClass]="claseEstado(sel.estado)">{{ estadoTexto(sel.estado) }}</span>
+                    <h2>{{ sel.codigo }}</h2>
+                    <div class="meta">{{ sel.modelo || 'Modelo sin registrar' }}<ng-container *ngIf="sel.serial">, serial {{ sel.serial }}</ng-container></div>
+
+                    <div class="portador" *ngIf="sel.estado === 'EN_USO'">
+                        <div class="avatar">{{ sel.responsable?.charAt(0) }}</div>
+                        <div>
+                            <b>{{ sel.responsable }}</b>
+                            <small>La recibió {{ fechaCorta(sel.entregadaEn) }}<ng-container *ngIf="sel.turno">, turno {{ sel.turno | lowercase }}</ng-container>. Responde por ella hasta devolverla.</small>
+                        </div>
+                    </div>
+                    <div class="portador novedad" *ngIf="sel.estado === 'NOVEDAD'">
+                        <div class="avatar rojo">{{ (sel.responsableNovedad || '?').charAt(0) }}</div>
+                        <div>
+                            <b>{{ sel.responsableNovedad ? 'Responsable: ' + sel.responsableNovedad : 'Novedad para revisar' }}</b>
+                            <small>{{ fallasDe(sel.checklistNovedad).join('. ') }}</small>
+                        </div>
+                    </div>
+                    <div class="portador" *ngIf="sel.estado === 'DISPONIBLE' || sel.estado === 'REPARACION'">
+                        <div class="avatar gris">–</div>
+                        <div>
+                            <b>Sin asignar</b>
+                            <small>{{ sel.estado === 'REPARACION' ? 'Fuera de la sede, en servicio técnico' : 'Nadie responde por ella en este momento' }}</small>
+                        </div>
+                    </div>
+
+                    <div class="acciones" *ngIf="!accionEstado">
+                        <button class="btn pri" *ngIf="sel.estado === 'DISPONIBLE'" (click)="abrirMovimiento('ENTREGA')">Entregar tablet</button>
+                        <button class="btn pri" *ngIf="sel.estado === 'EN_USO'" (click)="abrirMovimiento('DEVOLUCION')" [disabled]="cargandoMovs">Recibir devolución</button>
+                        <button class="btn dark" *ngIf="sel.estado === 'NOVEDAD' || sel.estado === 'DISPONIBLE'" (click)="accionEstado = 'REPARACION'">Enviar a reparación</button>
+                        <button class="btn sec" *ngIf="sel.estado === 'NOVEDAD' || sel.estado === 'REPARACION'" (click)="accionEstado = 'DISPONIBLE'">{{ sel.estado === 'REPARACION' ? 'Volvió de reparación' : 'Marcar como disponible' }}</button>
+                        <button class="btn link" *ngIf="sel.estado !== 'EN_USO'" (click)="darDeBaja(sel)">Dar de baja</button>
+                    </div>
+                    <div class="accion-estado" *ngIf="accionEstado">
+                        <label class="lbl" for="nota-estado">{{ accionEstado === 'REPARACION' ? 'A dónde va y qué tiene (opcional)' : 'Nota (opcional)' }}</label>
+                        <textarea id="nota-estado" rows="2" [(ngModel)]="notaEstado"></textarea>
+                        <div class="fila-btns">
+                            <button class="btn sec" (click)="accionEstado = null">Cancelar</button>
+                            <button class="btn pri" (click)="confirmarEstado()">{{ accionEstado === 'REPARACION' ? 'Enviar a reparación' : 'Marcar como disponible' }}</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <h3 class="custodia-t">Cadena de custodia</h3>
+            <p class="custodia-s">Cada entrega y devolución queda con foto, estado y firma. Si aparece un daño, se sabe en qué manos pasó.</p>
+            <div class="mensaje" *ngIf="cargandoMovs && !movs.length">Cargando...</div>
+            <div class="mensaje" *ngIf="!cargandoMovs && !movs.length">Sin movimientos todavía.</div>
+            <ol class="custodia">
+                <li *ngFor="let m of movs" class="ev" [ngClass]="claseMov(m)">
+                    <ng-container *ngTemplateOutlet="movTpl; context: { $implicit: m }"></ng-container>
+                </li>
+            </ol>
+        </div>
+    </div>
+
+    <!-- ============================ BITÁCORA ============================ -->
+    <div class="card wrap" *ngIf="habilitado && vista === 'bitacora'">
+        <div class="barra">
+            <h3 class="sec">Movimientos del día</h3>
+            <label class="fecha">Fecha <input type="date" [(ngModel)]="bitacoraFecha" (change)="cambiarFechaBitacora()"></label>
+        </div>
+        <div class="mensaje" *ngIf="cargandoVista">Cargando...</div>
+        <div class="mensaje" *ngIf="!cargandoVista && !bitacoraItems.length">No hubo movimientos este día.</div>
+        <table class="tabla" *ngIf="!cargandoVista && bitacoraItems.length">
+            <thead><tr><th>Hora</th><th>Tablet</th><th>Movimiento</th><th>Mesero</th><th>Fotos</th><th>Estado</th><th>Registró</th></tr></thead>
+            <tbody>
+                <tr *ngFor="let m of bitacoraItems">
+                    <td>{{ hora(m.fecha) }}</td>
+                    <td><b>{{ m.tabletCodigo }}</b></td>
+                    <td>{{ m.tipo === 'ENTREGA' ? 'Entrega' : m.tipo === 'DEVOLUCION' ? 'Devolución' : m.tipo === 'REPARACION' ? 'A reparación' : 'Disponible' }}</td>
+                    <td>{{ m.responsable || '–' }}</td>
+                    <td><div class="mini-fotos"><img *ngFor="let f of fotosVisibles(m.fotos)" [src]="fotoUrl(f.id)" alt="" loading="lazy" (click)="zoom(f.id)"></div></td>
+                    <td>
+                        <span class="chip novedad" *ngIf="m.responsableNovedad">Novedad: {{ m.responsableNovedad }}</span>
+                        <span class="chip reparacion" *ngIf="m.requiereRevision">Para revisar</span>
+                        <span class="chip disponible" *ngIf="!m.responsableNovedad && !m.requiereRevision && (m.tipo === 'ENTREGA' || m.tipo === 'DEVOLUCION')">Sin novedad</span>
+                    </td>
+                    <td>{{ m.registradoPor }}</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- ============================ NOVEDADES ============================ -->
+    <div class="grid" *ngIf="habilitado && vista === 'novedades'">
+        <div class="card lista">
+            <h3 class="sec">Daños por mesero</h3>
+            <p class="sec">Últimos 30 días, según quién tenía la tablet.</p>
+            <div class="mensaje" *ngIf="!cargandoVista && !ranking.length">Ningún daño registrado en el periodo.</div>
+            <div class="bar-row" *ngFor="let r of ranking">
+                <span>{{ r.nombre }}</span>
+                <div class="bar"><i [style.width.%]="r.total / maxRanking * 100"></i></div>
+                <b>{{ r.total }}</b>
+            </div>
+            <p class="sec revisar-txt" *ngIf="pendientesRevision.length">
+                {{ pendientesRevision.length }} daño{{ pendientesRevision.length > 1 ? 's' : '' }} encontrado{{ pendientesRevision.length > 1 ? 's' : '' }} al entregar, sin responsable claro: revisa las fotos.
+            </p>
+        </div>
+        <div class="card detalle">
+            <h3 class="sec">Novedades registradas</h3>
+            <div class="mensaje" *ngIf="cargandoVista">Cargando...</div>
+            <div class="mensaje" *ngIf="!cargandoVista && !novedadesItems.length">Sin novedades en los últimos 30 días.</div>
+            <div class="nov" *ngFor="let m of novedadesItems">
+                <div class="antes-despues">
+                    <figure *ngIf="fotosVisibles(m.fotosEntrega).length">
+                        <img [src]="fotoUrl(fotosVisibles(m.fotosEntrega)[0].id)" alt="" loading="lazy" (click)="zoom(fotosVisibles(m.fotosEntrega)[0].id)">
+                        <figcaption>Al recibirla</figcaption>
+                    </figure>
+                    <figure *ngFor="let f of fotosVisibles(m.fotos).slice(0, 1)">
+                        <img [src]="fotoUrl(f.id)" alt="" loading="lazy" (click)="zoom(f.id)">
+                        <figcaption>{{ m.tipo === 'DEVOLUCION' ? 'Al devolverla' : 'Al entregarla' }}</figcaption>
+                    </figure>
+                </div>
+                <div>
+                    <div class="ev-cab">
+                        <b>{{ m.tabletCodigo }}, {{ m.responsableNovedad || 'para revisar' }}</b>
+                        <time>{{ fechaCorta(m.fecha) }}</time>
+                    </div>
+                    <ul class="ev-falla"><li *ngFor="let f of fallasDe(m.checklist)">{{ f }}</li></ul>
+                    <div class="ev-nota" *ngIf="m.nota">{{ m.nota }}</div>
+                    <div class="ev-meta">Registró {{ m.registradoPor }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================ SEDES ============================ -->
+    <div class="card wrap" *ngIf="vista === 'sedes' && puedeConfigurar">
+        <h3 class="sec">Sedes con control de tablets</h3>
+        <p class="sec">Enciende el módulo solo donde se vaya a usar. Apagarlo oculta el menú en esa sede; el historial se conserva.</p>
+        <div class="mensaje" *ngIf="cargandoVista">Cargando...</div>
+        <div class="sede-row" *ngFor="let s of sedesModulo">
+            <div>
+                <b>{{ s.nombre }}</b>
+                <small>{{ s.tablets }} tablet{{ s.tablets === 1 ? '' : 's' }} registrada{{ s.tablets === 1 ? '' : 's' }}</small>
+            </div>
+            <button class="switch" role="switch" [attr.aria-checked]="s.habilitado" [attr.aria-label]="'Control de tablets en ' + s.nombre" (click)="toggleModulo(s)">
+                <span></span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Plantilla de un movimiento en la cadena de custodia -->
+<ng-template #movTpl let-m>
+    <span class="ev-nodo" aria-hidden="true">{{ iconoMov(m) }}</span>
+    <div class="ev-cab"><b>{{ tituloMov(m) }}</b><time>{{ fechaCorta(m.fecha) }}</time></div>
+    <div class="ev-meta">
+        {{ m.tipo === 'ENTREGA' ? 'Entregó' : m.tipo === 'DEVOLUCION' ? 'Recibió' : 'Registró' }} {{ m.registradoPor }}<ng-container *ngIf="m.bateria !== null">, batería {{ m.bateria }} %</ng-container><ng-container *ngIf="m.turno">, turno {{ m.turno | lowercase }}</ng-container>
+    </div>
+    <div class="ev-fotos" *ngIf="m.fotos.length">
+        <img *ngFor="let f of fotosVisibles(m.fotos)" [src]="fotoUrl(f.id)" alt="Foto registrada" loading="lazy" (click)="zoom(f.id)">
+        <img *ngIf="firmaDe(m.fotos) as fi" class="firma" [src]="fotoUrl(fi.id)" alt="Firma" loading="lazy" (click)="zoom(fi.id)">
+    </div>
+    <ul class="ev-falla" *ngIf="fallasDe(m.checklist).length"><li *ngFor="let f of fallasDe(m.checklist)">{{ f }}</li></ul>
+    <div class="ev-nota" *ngIf="m.nota">{{ m.nota }}</div>
+    <div class="resp" *ngIf="m.responsableNovedad">
+        <b>Responsable: {{ m.responsableNovedad }}.</b>
+        La recibió<ng-container *ngIf="m.entregaFecha"> el {{ fechaCorta(m.entregaFecha) }}</ng-container> sin ese daño, con foto y firma, y la devolvió con daño.
+    </div>
+    <div class="resp revisar" *ngIf="m.requiereRevision">
+        <b>Para revisar.</b> Daño encontrado al entregar que no se anotó en la devolución anterior: compara con sus fotos.
+    </div>
+</ng-template>
+
+<!-- ============================ ASISTENTE ENTREGA / DEVOLUCIÓN ============================ -->
+<div class="overlay" *ngIf="modal" (keydown.escape)="cerrarModal()">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="m-titulo">
+        <div class="m-head">
+            <h2 id="m-titulo">{{ modal.tipo === 'ENTREGA' ? 'Entregar ' + modal.tablet.codigo : 'Recibir ' + modal.tablet.codigo + ' de ' + modal.responsable }}</h2>
+            <p>{{ modal.tablet.modelo || 'Tablet' }}<ng-container *ngIf="modal.tablet.serial">, serial {{ modal.tablet.serial }}</ng-container></p>
+            <div class="pasos">
+                <div *ngFor="let p of pasos; let i = index" [class.hecho]="i < modal.paso" [class.actual]="i === modal.paso">{{ i + 1 }}. {{ p }}</div>
+            </div>
+        </div>
+
+        <div class="m-body">
+            <!-- Paso: quién recibe -->
+            <ng-container *ngIf="pasoActual === 'Quién recibe'">
+                <label class="lbl" for="m-resp">Nombre completo del mesero que recibe</label>
+                <input id="m-resp" class="input-grande" [(ngModel)]="modal.responsable" list="sug-meseros" autocomplete="off"
+                       placeholder="Ej. Camilo Restrepo" maxlength="120">
+                <datalist id="sug-meseros"><option *ngFor="let n of responsablesSugeridos" [value]="n"></option></datalist>
+                <p class="ayuda">Escríbelo siempre igual (nombre y apellido): así se suman bien sus novedades.</p>
+
+                <label class="lbl">Turno</label>
+                <div class="turnos">
+                    <button *ngFor="let t of TURNOS" type="button" [attr.aria-pressed]="modal.turno === t" (click)="modal.turno = t">{{ t }}</button>
+                </div>
+            </ng-container>
+
+            <!-- Paso: fotos y estado -->
+            <ng-container *ngIf="pasoActual === 'Fotos y estado'">
+                <div class="comparar" *ngIf="modal.tipo === 'DEVOLUCION' && modal.entrega">
+                    <p>Así la recibió {{ modal.responsable }} ({{ fechaCorta(modal.entrega.fecha) }}). Compárala con lo que ves ahora.</p>
+                    <div class="fotos-par">
+                        <img *ngFor="let f of fotosVisibles(modal.entrega.fotos)" [src]="fotoUrl(f.id)" alt="Foto al entregar" (click)="zoom(f.id)">
+                    </div>
+                </div>
+
+                <label class="lbl">Fotos {{ modal.tipo === 'ENTREGA' ? 'al entregar' : 'al recibir' }} (obligatorias)</label>
+                <div class="slots">
+                    <div class="slot" [class.lleno]="modal.fotoFrente">
+                        <img *ngIf="modal.fotoFrente" [src]="modal.fotoFrente" alt="Foto de la pantalla">
+                        <ng-container *ngIf="!modal.fotoFrente">
+                            <span class="slot-nombre">Pantalla</span>
+                            <span class="slot-ayuda">Encendida, que se vea toda la pantalla</span>
+                        </ng-container>
+                        <label class="mini">{{ modal.fotoFrente ? 'Repetir' : 'Tomar foto' }}
+                            <input type="file" accept="image/*" capture="environment" (change)="onFoto($event, 'fotoFrente')" hidden>
+                        </label>
+                    </div>
+                    <div class="slot" [class.lleno]="modal.fotoRespaldo">
+                        <img *ngIf="modal.fotoRespaldo" [src]="modal.fotoRespaldo" alt="Foto del respaldo">
+                        <ng-container *ngIf="!modal.fotoRespaldo">
+                            <span class="slot-nombre">Respaldo</span>
+                            <span class="slot-ayuda">Por detrás, con el código visible</span>
+                        </ng-container>
+                        <label class="mini">{{ modal.fotoRespaldo ? 'Repetir' : 'Tomar foto' }}
+                            <input type="file" accept="image/*" capture="environment" (change)="onFoto($event, 'fotoRespaldo')" hidden>
+                        </label>
+                    </div>
+                </div>
+
+                <label class="lbl">Estado</label>
+                <div class="checks">
+                    <div class="ck" *ngFor="let c of CHECKLIST" [class.no]="modal.check[c[0]] === false">
+                        <span>{{ c[1] }}</span>
+                        <div class="ck-bt">
+                            <button type="button" class="si" [attr.aria-pressed]="modal.check[c[0]] === true" [attr.aria-label]="c[1] + ': sí'" (click)="marcar(c[0], true)">✓</button>
+                            <button type="button" class="no" [attr.aria-pressed]="modal.check[c[0]] === false" [attr.aria-label]="c[1] + ': no'" (click)="marcar(c[0], false)">✕</button>
+                        </div>
+                    </div>
+                    <div class="ck"><span class="tenue">Si todo está bien</span><button type="button" class="mini claro" (click)="marcarTodo()">Marcar todo ✓</button></div>
+                </div>
+
+                <div class="bat">
+                    <label class="lbl" for="m-bat">Batería</label>
+                    <input id="m-bat" type="range" min="0" max="100" step="5" [(ngModel)]="modal.bateria">
+                    <b>{{ modal.bateria }} %</b>
+                </div>
+
+                <ng-container *ngIf="avisoNovedad as a">
+                    <div class="aviso" [ngClass]="a.clase"><b>{{ a.titulo }}</b> {{ a.texto }}</div>
+                    <label class="lbl" for="m-nota">Describe la novedad (obligatorio)</label>
+                    <textarea id="m-nota" rows="3" [(ngModel)]="modal.nota" placeholder="Qué tiene, dónde, y qué explicó el mesero"></textarea>
+                </ng-container>
+            </ng-container>
+
+            <!-- Paso: firma -->
+            <ng-container *ngIf="pasoActual === 'Firma'">
+                <div class="resumen-firma">
+                    <div><small>{{ modal.tipo === 'ENTREGA' ? 'Recibe' : 'Devuelve' }}</small><b>{{ modal.responsable }}</b></div>
+                    <div><small>{{ modal.tipo === 'ENTREGA' ? 'Entrega' : 'Recibe' }} (sesión abierta)</small><b>{{ session?.usuario?.nombreCompleto }}</b></div>
+                </div>
+                <p class="compromiso" *ngIf="modal.tipo === 'ENTREGA'">
+                    Yo, <b>{{ modal.responsable }}</b>, recibo la {{ modal.tablet.codigo }} en el estado de las fotos<ng-container *ngIf="fallasModal.length"> y con las novedades anotadas</ng-container>, y respondo por ella hasta devolverla.
+                </p>
+                <p class="compromiso" *ngIf="modal.tipo === 'DEVOLUCION'">
+                    Yo, <b>{{ modal.responsable }}</b>, devuelvo la {{ modal.tablet.codigo }}
+                    <ng-container *ngIf="fallasModal.length">con estas novedades: {{ fallasModal.join('; ') | lowercase }}.</ng-container>
+                    <ng-container *ngIf="!fallasModal.length">en el mismo estado en que la recibí.</ng-container>
+                </p>
+                <label class="lbl">Firma de {{ primerNombre }} con el dedo</label>
+                <div class="firma-wrap">
+                    <canvas #firmaCanvas aria-label="Área de firma"></canvas>
+                    <span class="x" aria-hidden="true">✕</span><span class="linea" aria-hidden="true"></span>
+                </div>
+                <div class="firma-pie">
+                    <span>{{ modal.firmado ? 'Firma lista' : 'Firma dentro del recuadro' }}</span>
+                    <button type="button" class="mini claro" (click)="limpiarFirma()">Borrar firma</button>
+                </div>
+            </ng-container>
+
+            <div class="aviso rojo" *ngIf="modal.error">{{ modal.error }}</div>
+        </div>
+
+        <div class="m-foot">
+            <button class="btn sec" *ngIf="modal.paso === 0" (click)="cerrarModal()" [disabled]="modal.guardando">Cancelar</button>
+            <button class="btn sec" *ngIf="modal.paso > 0" (click)="atras()" [disabled]="modal.guardando">Atrás</button>
+            <small>{{ falta }}</small>
+            <button class="btn pri" *ngIf="!esUltimoPaso" [disabled]="!!falta" (click)="siguiente()">Siguiente</button>
+            <button class="btn pri" *ngIf="esUltimoPaso" [disabled]="!!falta || modal.guardando" (click)="confirmar()">
+                {{ modal.guardando ? 'Guardando...' : modal.tipo === 'ENTREGA' ? 'Confirmar entrega' : 'Confirmar devolución' }}
+            </button>
+        </div>
+    </div>
+</div>
+
+<div class="zoom" *ngIf="zoomUrl" (click)="zoomUrl = null" (keydown.escape)="zoomUrl = null" tabindex="0">
+    <img [src]="zoomUrl" alt="Foto ampliada">
+</div>
+
+<div class="toast" role="status" *ngIf="toastMsg">{{ toastMsg }}</div>
