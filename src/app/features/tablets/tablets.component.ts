@@ -121,8 +121,31 @@ export class TabletsComponent implements OnInit, OnDestroy {
     private toastTimer: ReturnType<typeof setTimeout> | undefined;
     private limpiarFirmaFn: (() => void) | null = null;
 
+    /** Ajusta el lienzo de la firma si cambia de tamaño (p. ej. al girar el celular) */
+    private firmaObserver: ResizeObserver | null = null;
+
+    @ViewChild('detalle') private detalleRef?: ElementRef<HTMLElement>;
+
     @ViewChild('firmaCanvas') set firmaCanvas(ref: ElementRef<HTMLCanvasElement> | undefined) {
-        if (ref) setTimeout(() => this.prepararFirma(ref.nativeElement));
+        this.firmaObserver?.disconnect();
+        this.firmaObserver = null;
+        if (!ref) return;
+        const c = ref.nativeElement;
+        setTimeout(() => {
+            this.prepararFirma(c);
+            let ancho = Math.round(c.getBoundingClientRect().width);
+            this.firmaObserver = new ResizeObserver(() => {
+                const nuevo = Math.round(c.getBoundingClientRect().width);
+                if (nuevo && Math.abs(nuevo - ancho) > 2) {
+                    // El lienzo cambió de ancho: se rehace y se pide firmar de nuevo
+                    ancho = nuevo;
+                    this.prepararFirma(c);
+                    this.firmaDataUrl = '';
+                    if (this.modal?.firmado) { this.modal.firmado = false; this.refrescar(); }
+                }
+            });
+            this.firmaObserver.observe(c);
+        });
     }
 
     constructor(
@@ -148,6 +171,7 @@ export class TabletsComponent implements OnInit, OnDestroy {
     ngOnDestroy(): void {
         this.subs.forEach(s => s.unsubscribe());
         clearTimeout(this.toastTimer);
+        this.firmaObserver?.disconnect();
     }
 
     private refrescar(): void { this.cdr.markForCheck(); }
@@ -195,16 +219,26 @@ export class TabletsComponent implements OnInit, OnDestroy {
         });
     }
 
-    seleccionar(t: Tablet): void {
+    seleccionar(t: Tablet, desdeLista = false): void {
         const misma = this.sel?.id === t.id;
         this.sel = t;
         this.accionEstado = null;
         if (!misma) this.movs = [];
+        // En celular la ficha queda debajo de la lista: llevar al usuario a ella
+        if (desdeLista && window.matchMedia('(max-width: 768px)').matches) {
+            this.refrescar();
+            setTimeout(() => this.detalleRef?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+        }
         this.cargandoMovs = true;
         this.tabletsService.movimientos(t.id).subscribe({
             next: m => { if (this.sel?.id === t.id) { this.movs = m; this.cargandoMovs = false; this.refrescar(); } },
             error: e => { this.cargandoMovs = false; this.mostrarToast(e.message); this.refrescar(); }
         });
+    }
+
+    /** Celular: volver arriba, a la lista */
+    verLista(): void {
+        document.querySelector('.tablets-page')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     cambiarVista(v: Vista): void {

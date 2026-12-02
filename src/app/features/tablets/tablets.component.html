@@ -46,7 +46,7 @@
                 Todavía no hay tablets registradas en esta sede. Agrega la primera.
             </div>
 
-            <button *ngFor="let t of tablets" class="tab-row" [attr.aria-current]="sel?.id === t.id" (click)="seleccionar(t)">
+            <button *ngFor="let t of tablets" class="tab-row" [attr.aria-current]="sel?.id === t.id" (click)="seleccionar(t, true)">
                 <img *ngIf="fotosVisibles(t.ultimasFotos).length; else sinFoto" [src]="fotoUrl(fotosVisibles(t.ultimasFotos)[0].id)" alt="" loading="lazy">
                 <ng-template #sinFoto><span class="sin-foto" aria-hidden="true">▭</span></ng-template>
                 <span>
@@ -75,7 +75,8 @@
         </div>
 
         <!-- Ficha de la tablet -->
-        <div class="detalle card" *ngIf="sel">
+        <div class="detalle card" *ngIf="sel" #detalle>
+            <button type="button" class="volver" (click)="verLista()">↑ Ver todas las tablets</button>
             <div class="det-top">
                 <div>
                     <div class="fotos-par" *ngIf="fotosVisibles(sel.ultimasFotos).length; else sinFotos">
@@ -156,17 +157,18 @@
             <thead><tr><th>Hora</th><th>Tablet</th><th>Movimiento</th><th>Mesero</th><th>Fotos</th><th>Estado</th><th>Registró</th></tr></thead>
             <tbody>
                 <tr *ngFor="let m of bitacoraItems">
-                    <td>{{ hora(m.fecha) }}</td>
-                    <td><b>{{ m.tabletCodigo }}</b></td>
-                    <td>{{ m.tipo === 'ENTREGA' ? 'Entrega' : m.tipo === 'DEVOLUCION' ? 'Devolución' : m.tipo === 'REPARACION' ? 'A reparación' : 'Disponible' }}</td>
-                    <td>{{ m.responsable || '–' }}</td>
-                    <td><div class="mini-fotos"><img *ngFor="let f of fotosVisibles(m.fotos)" [src]="fotoUrl(f.id)" alt="" loading="lazy" (click)="zoom(f.id)"></div></td>
-                    <td>
+                    <td class="c-hora">{{ hora(m.fecha) }}</td>
+                    <td class="c-tablet"><b>{{ m.tabletCodigo }}</b></td>
+                    <td class="c-mov">{{ m.tipo === 'ENTREGA' ? 'Entrega' : m.tipo === 'DEVOLUCION' ? 'Devolución' : m.tipo === 'REPARACION' ? 'A reparación' : 'Disponible' }}</td>
+                    <td data-label="Mesero">{{ m.responsable || '–' }}</td>
+                    <td class="c-fotos" *ngIf="fotosVisibles(m.fotos).length; else sinFotosTd"><div class="mini-fotos"><img *ngFor="let f of fotosVisibles(m.fotos)" [src]="fotoUrl(f.id)" alt="" loading="lazy" (click)="zoom(f.id)"></div></td>
+                    <ng-template #sinFotosTd><td class="c-fotos vacia"></td></ng-template>
+                    <td class="c-estado">
                         <span class="chip novedad" *ngIf="m.responsableNovedad">Novedad: {{ m.responsableNovedad }}</span>
                         <span class="chip reparacion" *ngIf="m.requiereRevision">Para revisar</span>
                         <span class="chip disponible" *ngIf="!m.responsableNovedad && !m.requiereRevision && (m.tipo === 'ENTREGA' || m.tipo === 'DEVOLUCION')">Sin novedad</span>
                     </td>
-                    <td>{{ m.registradoPor }}</td>
+                    <td data-label="Registró">{{ m.registradoPor }}</td>
                 </tr>
             </tbody>
         </table>

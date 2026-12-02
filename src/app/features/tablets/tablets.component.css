@@ -75,7 +75,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, label.mini:fo
 .nueva { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 12px; }
 .nueva input, .accion-estado textarea { width: 100%; border: 1px solid #d6d6de; border-radius: 8px; padding: 10px; font: inherit; margin-bottom: 10px; box-sizing: border-box; }
 
-.detalle { padding: 24px; }
+.detalle { padding: 24px; scroll-margin-top: 80px; }
+.volver { display: none; }
 .det-top { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; }
 .fotos-par { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .fotos-par img { border-radius: 8px; aspect-ratio: 4 / 3; object-fit: cover; width: 100%; cursor: zoom-in; background: #f1f1f4; }
@@ -149,7 +150,7 @@ p.sec { margin: 0 0 12px; color: var(--mute); font-size: 13px; }
 
 /* ---------- Asistente de entrega / devolución ---------- */
 .overlay { position: fixed; inset: 0; background: rgba(26, 26, 46, .55); display: grid; place-items: center; padding: 20px; z-index: 2000; }
-.modal { background: #fff; border-radius: 14px; width: min(760px, 100%); max-height: calc(100vh - 40px); display: flex; flex-direction: column; overflow: hidden; color: var(--ink); }
+.modal { background: #fff; border-radius: 14px; width: min(760px, 100%); max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); display: flex; flex-direction: column; overflow: hidden; color: var(--ink); }
 .m-head { padding: 20px 24px 14px; border-bottom: 1px solid var(--line); }
 .m-head h2 { margin: 0; font-size: 18px; }
 .m-head p { margin: 2px 0 0; color: var(--mute); font-size: 13px; }
@@ -158,7 +159,7 @@ p.sec { margin: 0 0 12px; color: var(--mute); font-size: 13px; }
 .pasos div::before { content: ""; display: block; height: 4px; border-radius: 2px; background: var(--line); margin-bottom: 6px; }
 .pasos .hecho::before, .pasos .actual::before { background: var(--red); }
 .pasos .actual { color: var(--ink); font-weight: 600; }
-.m-body { padding: 20px 24px; overflow-y: auto; }
+.m-body { padding: 20px 24px; overflow-y: auto; flex: 1; min-height: 0; overscroll-behavior: contain; }
 .m-foot { padding: 14px 24px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 12px; align-items: center; }
 .m-foot small { color: var(--mute); text-align: center; }
 
@@ -227,15 +228,72 @@ canvas { display: block; width: 100%; height: 180px; touch-action: none; cursor:
 
 /* Móvil (mismo breakpoint que el resto de la app) */
 @media (max-width: 768px) {
-    .grid { grid-template-columns: 1fr; }
-    .page-head { padding: 16px; }
+    .grid { grid-template-columns: 1fr; gap: 16px; }
+    .page-head { padding: 16px; margin-bottom: 16px; }
+    .ph-info h1 { font-size: 18px; }
     .seg { width: 100%; }
-    .seg button { flex: 1; padding: 10px 4px; }
+    .seg button { flex: 1; padding: 10px 2px; font-size: 12px; }
+    .lista { padding: 12px; }
+    .tab-row { padding: 10px 6px; }
+
+    /* Ficha: primero el nombre, quién la tiene y los botones; las fotos después */
     .detalle { padding: 16px; }
+    .volver { display: block; border: 0; background: none; padding: 0 0 12px; color: var(--mute); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .det-top { display: flex; flex-direction: column; gap: 16px; }
+    .det-info { order: -1; }
+    .det-info h2 { margin-top: 8px; font-size: 24px; }
+    .portador { margin: 14px 0; }
+    .acciones .btn { flex: 1 1 100%; min-height: 50px; font-size: 15px; }
+    .acciones .btn.link { flex-basis: auto; min-height: 0; }
+    .accion-estado .fila-btns .btn { flex: 1; min-height: 48px; }
+    .custodia-t { margin-top: 24px; }
+
+    /* Asistente a pantalla completa. dvh = alto visible real (sin la barra del
+       navegador); con vh la barra de botones quedaba tapada y tocaba girar el celular. */
     .overlay { padding: 0; }
-    .modal { border-radius: 0; height: 100vh; max-height: none; }
-    .m-body, .m-head, .m-foot { padding-left: 16px; padding-right: 16px; }
+    .modal { border-radius: 0; height: 100vh; height: 100dvh; max-height: none; }
+    .m-head { padding: 14px 16px 10px; }
+    .m-head h2 { font-size: 16px; }
+    .pasos { margin-top: 10px; }
+    .m-body { padding: 16px; }
+    .m-foot { padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); flex-wrap: wrap; gap: 8px; box-shadow: 0 -4px 12px rgba(0, 0, 0, .06); }
+    .m-foot small { order: -1; flex-basis: 100%; font-size: 12px; }
+    .m-foot small:empty { display: none; }
+    .m-foot .btn { flex: 1; min-height: 50px; font-size: 15px; }
+    .m-foot .btn.pri { flex: 2; }
+    .slots { gap: 8px; }
+    .ck { padding: 8px 10px; font-size: 13px; }
+    .ck-bt button { width: 46px; height: 44px; }
+    .resumen-firma { grid-template-columns: 1fr; gap: 8px; }
+    .compromiso { font-size: 14px; }
+
+    /* Bitácora: cada movimiento como tarjeta en vez de tabla de 7 columnas */
+    .wrap { padding: 16px; }
+    .tabla thead { display: none; }
+    .tabla, .tabla tbody { display: block; }
+    .tabla tr { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .tabla td { display: block; padding: 0; border: 0; }
+    .tabla td.c-hora { grid-column: 1; color: var(--mute); font-weight: 600; }
+    .tabla td.c-tablet { grid-column: 2; grid-row: 1; }
+    .tabla td.c-mov { grid-column: 2; }
+    .tabla td[data-label] { grid-column: 2; color: var(--mute); font-size: 12px; }
+    .tabla td[data-label]::before { content: attr(data-label) ": "; font-weight: 600; }
+    .tabla td.c-fotos, .tabla td.c-estado { grid-column: 2; }
+    .tabla td.c-fotos.vacia { display: none; }
+
     .nov { grid-template-columns: 1fr; }
     .bar-row { grid-template-columns: 110px 1fr 24px; }
     .toast { bottom: 84px; }
+}
+
+/* Celular acostado o pantallas muy bajas: encabezado del asistente compacto */
+@media (max-height: 500px) {
+    .m-head p { display: none; }
+    .m-head { padding-top: 10px; padding-bottom: 8px; }
+    .pasos { margin-top: 6px; }
+    canvas { height: 150px; }
+    .comparar .fotos-par img { max-height: 120px; }
+    .m-foot { flex-wrap: nowrap; }
+    .m-foot small { order: 0; flex: 1 1 auto; }
+    .m-foot .btn { min-height: 44px; }
 }
